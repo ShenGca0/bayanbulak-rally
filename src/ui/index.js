@@ -14,7 +14,7 @@ import { Cameras } from './cameras.js';
 import * as screens from './screens.js';
 import { injectStyle } from './style.js';
 import { NowPlaying } from './radioui.js';
-import { effective, readJSON, loadSettings, saveSettings, saveRun, loadRecord, loadGhost, clearRecords } from './store.js';
+import { setBook, effective, readJSON, loadSettings, saveSettings, saveRun, loadRecord, loadGhost, clearRecords } from './store.js';
 
 // A stored quality choice has to be in the address before main.js reads it (every module sizes itself at boot).
 try {
@@ -164,7 +164,7 @@ class UI {
     return this.atlas[id] = { world, map, info: { zones: MAPS[id].zones, notes: generateNotes(world, MAPS[id].zones, SURF.GRAVEL), labels: MAPS[id].labels } };
   }
   /** the whole world is made for one map: another one is a fresh page that opens where the player was */
-  travel(id, extra) { this.persist(); this.withFade(() => { this.fade.classList.add('on'); location.href = mapUrl(id, { ...extra, q: this.settings.quality || this.ctx.quality }); }); }
+  travel(id, extra) { this.persist(); this.withFade(() => { this.fade.classList.add('on'); location.href = mapUrl(id, { ...extra, ...(this.classic && { classic: 1 }), q: this.settings.quality || this.ctx.quality }); }); }
 
   // =====================================================================================
   // helpers used by the screens
@@ -210,11 +210,12 @@ class UI {
     u.searchParams.set('q', this.settings.quality || this.ctx.quality);
     location.href = u.href;
   }
-  /** pop | plain, at once, also in the middle of a drive */
+  get classic() { return this.settings.mode === 'plain'; }
+  /** the main game (pop) or classic mode (plain); entered from the main menu */
   setLook(m) {
-    if (this.settings.mode === m) return; const C = this.ctx, X = C.mods.fx?.comic;
+    setBook(m === 'plain'); if (this.settings.mode === m) return; const C = this.ctx, X = C.mods.fx?.comic;
     if (m === 'plain') { X?.zone?.leave?.(); C.popWave?.stop?.(); X?.wipe?.(); }
-    this.settings.mode = m; this.persist(); this.hud?.skin(); if (m === 'pop' && this.mode !== 'menu' && !X?.zone?.on) X?.zone?.plan?.(C.game.stage);
+    this.settings.mode = m; this.hud?.skin();
   }
   applyView() { const v = this.ctx.mods.vehicle; if (v && v.cameraMode !== this.settings.view) v.cameraMode = this.settings.view; }
   applyLead() { this.codriver.lead = LEAD[this.settings.lead] ?? LEAD.normal; this.persist(); }
@@ -255,6 +256,7 @@ class UI {
   // =====================================================================================
   // screens
   show(name, extra) {
+    if (name === 'title') this.setLook('pop'); else if (name === 'classic') this.setLook('plain');
     const build = screens[name];
     this.screenHost.replaceChildren();
     this.screenName = name;
@@ -275,7 +277,7 @@ class UI {
   open(name, extra) { this.hud?.skin();
     if (this.screenName) {
       this.stack.push({ name: this.screenName, focus: this.nav.cur?.dataset.id, extra: this.currentExtra });
-      if (this.screenName === 'title') this.lastTitle = this.nav.cur?.dataset.id;
+      if (this.screenName === 'title') this.lastTitle = this.nav.cur?.dataset.id; else if (this.screenName === 'classic') this.lastClassic = this.nav.cur?.dataset.id;
       if (this.screenName === 'pause') this.lastPause = this.nav.cur?.dataset.id;
     }
     this.currentExtra = extra;
@@ -389,8 +391,11 @@ class UI {
   }
   quit() { this.withFade(() => this.toMenu()); }
   changeStage() {
-    this.withFade(() => { this.toMenu(); this.lastTitle = 'race'; this.stack.push({ name: 'title', focus: 'race' }, { name: 'car', focus: this.carId }); this.moveCar(SHOWROOM[this.stageId] ?? SHOWROOM.title); this.show('stage'); });
+    this.withFade(() => { const c = this.classic; this.toMenu(); this.lastTitle = c ? 'classic' : 'race'; this.stack.push(...this.roots(c), { name: 'car', focus: this.carId }); this.moveCar(SHOWROOM[this.stageId] ?? SHOWROOM.title); this.show('stage'); });
   }
+
+  /** the screens below the car choice; picks the mode up again after the main menu put it back */
+  roots(classic) { if (!classic) return [{ name: 'title', focus: 'race' }]; this.setLook('plain'); return [{ name: 'title', focus: 'classic' }, { name: 'classic', focus: 'race' }]; }
 
   leaveDriving() {
     this.race = null;
@@ -650,12 +655,13 @@ class UI {
       this.codriver.reset(ctx.car.s, ctx.world.track.length);
     } else {
       if (this.carId !== ctx.car.id) this.setCar(this.carId);
-      const go = p.get('go');
+      const go = p.get('go'), classic = p.has('classic');
       this.toMenu();
       if (go) { // came over from the other map: carry on where the player left off
-        try { const u = new URL(location.href); u.searchParams.delete('go'); u.searchParams.delete('stage'); history.replaceState(history.state, '', u.href); } catch { /* file:// restrictions */ }
+        try { const u = new URL(location.href); u.searchParams.delete('go'); u.searchParams.delete('stage'); u.searchParams.delete('classic'); history.replaceState(history.state, '', u.href); } catch { /* file:// restrictions */ }
+        const roots = this.roots(classic);
         if (go === 'free') this.startFree(this.freeSpot);
-        else { this.flow = 'race'; this.stack.push({ name: 'title', focus: 'race' }, { name: 'car', focus: this.carId }, { name: 'stage', focus: this.stageId }); this.moveCar(SHOWROOM[this.stageId] ?? SHOWROOM.title); this.show('cond'); }
+        else { this.flow = 'race'; this.stack.push(...roots, { name: 'car', focus: this.carId }, { name: 'stage', focus: this.stageId }); this.moveCar(SHOWROOM[this.stageId] ?? SHOWROOM.title); this.show('cond'); }
       }
     }
   }

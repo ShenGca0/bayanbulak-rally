@@ -32,11 +32,11 @@ export const DEFAULTS = {
   dynamic: true,
   ghost: true,
   minimap: 'near',
-  mode: 'pop', // pop | plain: plain is the bare simulation, without comic effects, Pop Space, printed menus or painted tunnel
+  mode: 'pop', // pop | plain: plain is classic mode, a game of its own in the main menu: no comic effects, Pop Space, nitro boxes or painted tunnel. Never saved
   comic: 'std', // off | light | std | max. Always full by default: remote desktops report reduced motion although nobody asked for it
   popZone: 'random', // random | off: where on the stage the comic stretches lie is drawn anew for every race
   tunnelShow: 'on', // on | off: the light show inside the long tunnel
-  uiStyle: 'pop', // default | pop: printed look for the display and the menus all the time, not only in the comic world
+  uiStyle: 'default', // default | pop: printed look for the display and the menus all the time, not only in the comic world
   hudShake: 'std', // off | light | std
   view: 'cockpit', // the seat you start in; C / Y changes it and the choice is remembered
   freeNotes: true,
@@ -47,21 +47,23 @@ export const DEFAULTS = {
 };
 
 export function loadSettings() {
-  const s = readJSON(KEY) || {}; if (!s.mode) delete s.uiStyle; // saved before there was a mode: take the new default
+  const s = readJSON(KEY) || {}; if (s.mode) { delete s.mode; delete s.uiStyle; } // an early build tied the printed menus to the mode
   return {
     ...DEFAULTS, ...s,
     assists: { ...DEFAULTS.assists, ...(s.assists || {}) },
     volume: { ...DEFAULTS.volume, ...(s.volume || {}) }
   };
 }
-const PLAIN = { comic: 'off', popZone: 'off', uiStyle: 'default', tunnelShow: 'off' };
-/** what the game reads: in plain mode every comic switch answers "off", while the player's own choices stay as they were */
+const PLAIN = { comic: 'off', popZone: 'off', tunnelShow: 'off' };
+/** what the game reads: in classic mode every comic switch answers "off", while the player's own choices stay as they were */
 export const effective = s => new Proxy(s, { get: (t, k) => t.mode === 'plain' && k in PLAIN ? PLAIN[k] : t[k] });
-export const saveSettings = s => writeJSON(KEY, s);
+export const saveSettings = ({ mode, ...s }) => writeJSON(KEY, s);
 
 // records: per stage the best run (with splits and ghost) and a short local leaderboard
-const recKey = id => 'bbr.rec.v1.' + id;
-const ghostKey = id => 'bbr.ghost.v1.' + id;
+let book = ''; // classic mode has a book of its own: its bottle refills by itself, so the times do not compare
+export const setBook = classic => { book = classic ? 'classic.' : ''; };
+const recKey = (id, b = book) => 'bbr.rec.v1.' + b + id;
+const ghostKey = (id, b = book) => 'bbr.ghost.v1.' + b + id;
 
 export function loadRecord(stageId) {
   const r = readJSON(recKey(stageId));
@@ -86,7 +88,7 @@ export function saveRun(stageId, run, samples) {
 }
 
 export function clearRecords(stageIds) {
-  for (const id of stageIds) { removeKey(recKey(id)); removeKey(ghostKey(id)); }
+  for (const id of stageIds) for (const b of ['', 'classic.']) { removeKey(recKey(id, b)); removeKey(ghostKey(id, b)); }
 }
 
 export function fmtTime(t, digits = 2) {

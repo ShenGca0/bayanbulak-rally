@@ -357,6 +357,18 @@ void farRelief(vec3 p,float fp,float bare,float rockW,inout vec3 n,inout vec3 co
     n=normalize(mix(n,normalize(vTN),sn*0.45));
   }
 }
+uniform sampler2D uWood;uniform vec3 uSunDir;uniform vec2 uWoodS;
+/** needle litter, shade and the shadows of trees too far away for the shadow maps: this is what plants a distant wood on its slope */
+void woodFloor(inout vec3 c,vec3 p,vec3 dpx,vec3 dpy,float cd){
+  vec2 uv=(p.xz+5120.0)/10240.0,gx=dpx.xz/10240.0,gy=dpy.xz/10240.0;if(uv.x<0.0||uv.x>1.0||uv.y<0.0||uv.y>1.0)return;
+  vec2 w=textureGrad(uWood,uv,gx,gy).rg;if(w.r+w.g<0.004)return;float bare=1.0-0.75*uSnow,k=mix(0.45,1.0,smoothstep(40.0,240.0,cd));
+  float stand=smoothstep(0.03,0.58,w.r+(tvn(p.xz/6.0)-0.5)*0.22*step(0.01,w.r));
+  c=mix(c,mix(c*vec3(0.50,0.56,0.46),vec3(0.040,0.047,0.024),0.55),stand*0.88*k*bare);gAO*=1.0-(0.40*stand+0.35*w.g)*k;
+  float sk=smoothstep(uWoodS.x,uWoodS.y,cd);
+  if(sk>0.0&&uSunDir.y>0.03){vec2 d=uSunDir.xz/max(uSunDir.y,0.16)/10240.0;float s=0.0; // up the sun ray through the crowns: 2, 5, 9 and 13 m above the ground
+    s=max(s,textureGrad(uWood,uv+d*2.0,gx,gy).g);s=max(s,textureGrad(uWood,uv+d*5.0,gx,gy).g*0.95);s=max(s,textureGrad(uWood,uv+d*9.0,gx,gy).g*0.75);s=max(s,textureGrad(uWood,uv+d*13.0,gx,gy).g*0.45);
+    gSunVis*=1.0-sk*min(0.92,s*1.25);}
+}
 void terrainSurface(inout vec3 albedo){
   vec3 p=vTW,dpx=dFdx(p),dpy=dFdy(p);float cd=distance(p,cameraPosition),k=smoothstep(uFar.x,uFar.y,cd);
   // use smooth interpolated vertex normals so far steep ridges rely on procedural farRelief rather than low-poly triangle facets
@@ -365,13 +377,13 @@ void terrainSurface(inout vec3 albedo){
   if(k>0.0)farRelief(p,max(length(dpx),length(dpy)),vFX.w,vFX.y,fN,fC,fR);
   if(k<1.0){nearSurface(albedo,p,cd,dpx,dpy);albedo=mix(albedo,fC,k);gRough=mix(gRough,fR,k);gAO=mix(gAO,vFX.x,k);gNormal=normalize(mix(gNormal,fN,k));}
   else{albedo=fC;gRough=fR;gAO=vFX.x;gNormal=fN;}
-  terrSun(p);
+  terrSun(p);woodFloor(albedo,p,dpx,dpy,cd);
 }
 `;
 
 export function terrainMaterial(maps,layers,quality){
   const uniforms={uViewPos:TU.uViewPos,uSat:{value:maps.sat},uMapN:{value:maps.normal},uNoise:{value:maps.noise},uAlb:{value:layers.alb},uNR:{value:layers.nr},uMean:{value:layers.mean},
-    uMouth:TU.uMouth,uMouthT:TU.uMouthT,uWet:U.uWet,uPuddle:U.uPuddle,uSnow:U.uSnow,uIce:U.uIce,uTime:U.uTime,uRain:U.uRain,
+    uMouth:TU.uMouth,uMouthT:TU.uMouthT,uWood:TU.uWood,uSunDir:U.uSunDir,uWoodS:TU.uWoodS,uWet:U.uWet,uPuddle:U.uPuddle,uSnow:U.uSnow,uIce:U.uIce,uTime:U.uTime,uRain:U.uRain,
     uFar:{value:quality==='low'?new THREE.Vector2(120,200):quality==='medium'?new THREE.Vector2(700,1100):quality==='ultra'?new THREE.Vector2(2600,3600):new THREE.Vector2(1800,2600)},
     uDetailFar:{value:quality==='low'?90:quality==='medium'?200:quality==='ultra'?620:460}};
   const mat=new THREE.MeshStandardMaterial({color:0xffffff,roughness:.92,metalness:0});
@@ -391,7 +403,7 @@ export function terrainMaterial(maps,layers,quality){
       .replace('#include <aomap_fragment>','reflectedLight.indirectDiffuse*=gAO;reflectedLight.indirectSpecular*=gAO*gAO;');
     patchSun(sh);
   };
-  mat.userData.uFar=uniforms.uFar;mat.customProgramCacheKey=()=>'terrain-v6';
+  mat.userData.uFar=uniforms.uFar;mat.customProgramCacheKey=()=>'terrain-v7';
   const depth=new THREE.MeshDepthMaterial();
   depth.onBeforeCompile=sh=>{
     Object.assign(sh.uniforms,{uViewPos:TU.uViewPos,uMouth:TU.uMouth,uMouthT:TU.uMouthT});

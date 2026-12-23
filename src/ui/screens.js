@@ -68,14 +68,17 @@ const head = (kicker, title) => h('div', { class: 'head rise' }, h('div', { clas
 const steps = (names, at) => h('div', { class: 'steps' }, names.map((n, i) => h('span', { class: i === at ? 'on' : i < at ? 'done' : '' }, `${i + 1} ${n}`)));
 
 // ---------------------------------------------------------------------------------------------
-const LOOK = { pop: ['风格：波普', '漫画特效 · 波普空间　点一下换成原味'], plain: ['风格：原味', '纯写实，没有波普　点一下换回波普'] };
-export function title(app) {
-  let look;
+/** main menu; classic = the front page of classic mode: same view, its own two ways in and its own book of times */
+export const classic = app => title(app, true);
+export function title(app, own) {
   const item = (label, sub, act, id) => h('div', { class: 'mi f', 'data-id': id, _act: act }, h('b', null, label), h('span', null, sub));
-  const menu = h('div', { class: 'menu' },
+  const menu = own === true ? h('div', { class: 'menu' },
+    item('计时比赛', '选车 · 选赛段 · 单独的成绩榜', () => app.beginFlow('race'), 'race'),
+    item('自由漫游', '两张实景地图任你跑', () => app.beginFlow('free'), 'free'),
+    item('返回', '回到主菜单', () => app.back(), 'back')) : h('div', { class: 'menu' },
     item('开始比赛', '选车 · 选赛段 · 计时冲刺', () => app.beginFlow('race'), 'race'),
     item('自由漫游', '两张实景地图任你跑', () => app.beginFlow('free'), 'free'),
-    look = item(...LOOK[app.settings.mode] , () => { app.setLook(app.settings.mode === 'plain' ? 'pop' : 'plain'); const t = LOOK[app.settings.mode]; look.children[0].textContent = t[0]; look.children[1].textContent = t[1]; }, 'mode'),
+    item('经典模式', '纯写实 · 氮气自动回复', () => app.open('classic'), 'classic'),
     item('设置', '画质 · 辅助 · 声音', () => app.open('settings'), 'settings'),
     item('操作说明', '键盘与手柄', () => app.open('help'), 'help'));
   [...menu.children].forEach((c, i) => rise(c, 180 + i * 60));
@@ -83,20 +86,20 @@ export function title(app) {
   const T = app.ctx.world.track, st = app.roadStats;
   const bests = app.stages.map(s => ({ s, r: loadRecord(s.id).best }));
   const board = h('div', { class: 'abs', style: 'right:calc(48*var(--u));bottom:calc(52*var(--u));width:calc(320*var(--u))' },
-    h('table', { class: 'tbl' }, h('tr', null, h('th', null, '赛段最佳'), h('th', null, '赛车'), h('th', null, '成绩')),
+    h('table', { class: 'tbl' }, h('tr', null, h('th', null, own === true ? '经典模式最佳' : '赛段最佳'), h('th', null, '赛车'), h('th', null, '成绩')),
       bests.map(({ s, r }) => h('tr', null, h('td', null, s.name), h('td', null, r ? app.carShort(r.car) : '—'), h('td', { class: 'n' }, r ? fmtTime(r.total) : '--:--.--')))));
   const el = h('div', { class: 'scr scrim-left' },
     h('div', { class: 'logo rise' },
       h('div', { class: 'kicker' }, MAP.kicker),
       h('div', { class: 'big' }, '巴音布鲁克'),
-      h('div', { class: 'sub' }, h('b', null, '天山拉力'), h('i', null, 'BAYANBULAK RALLY'))),
+      h('div', { class: 'sub' }, h('b', null, own === true ? '经典模式' : '天山拉力'), h('i', null, own === true ? 'CLASSIC' : 'BAYANBULAK RALLY'))),
     rise(h('div', { class: 'facts' },
       fact((T.length / 1000).toFixed(2) + ' km', '真实赛道全长'),
       fact(st.hairpins + ' 个', '发卡弯'),
       fact(Math.round(st.hi) + ' m', '最高海拔'),
       app.ctx.world.hasTunnel ? fact(((T.tunnel[1] - T.tunnel[0]) / 1000).toFixed(2) + ' km', '铁力买提隧道') : fact(st.corners + ' 个', '高速弯')), 100),
     menu, rise(board, 420));
-  return { el, preferred: menu.querySelector(`[data-id="${app.lastTitle || 'race'}"]`), hint: 'title' };
+  return { el, preferred: menu.querySelector(`[data-id="${(own === true ? app.lastClassic : app.lastTitle) || 'race'}"]`), hint: own === true ? 'classic' : 'title' };
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -372,7 +375,6 @@ export function settings(app) {
         stepper('路书字幕', '领航员喊路时显示整句', [{ v: 'zh', label: '中文' }, { v: 'en', label: '英文' }, { v: 'off', label: '关闭' }], () => s.subs, v => { s.subs = v; app.persist(); }, 'subs')];
     } else {
       rows = [
-        stepper('游戏风格', '「波普」带漫画特效、波普空间、漫画界面和隧道灯光秀；「原味」全部关掉，只留写实画面，路上没有氮气盒，氮气随时间回复', [{ v: 'pop', label: '波普' }, { v: 'plain', label: '原味' }], () => s.mode, v => { app.setLook(v); show(tab); app.nav.focus(body.querySelector('[data-id="mode"]')); }, 'mode'),
         stepper('驾驶视角', '行驶中按 C 键或手柄 Y 键随时切换', [{ v: 'cockpit', label: '座舱' }, { v: 'bonnet', label: '引擎盖' }, { v: 'bumper', label: '车头' }, { v: 'chase', label: '车后' }, { v: 'chaseFar', label: '车后远' }], () => s.view, v => { s.view = v; app.applyView(); app.persist(); }, 'view'),
         stepper('速度单位', null, [{ v: 'kmh', label: 'km/h' }, { v: 'mph', label: 'mph' }], () => s.units, v => { s.units = v; app.persist(); }, 'units'),
         stepper('路书提前量', '领航员报弯的早晚', [{ v: 'early', label: '早' }, { v: 'normal', label: '标准' }, { v: 'late', label: '晚' }], () => s.lead, v => { s.lead = v; app.applyLead(); }, 'lead'),
@@ -380,8 +382,8 @@ export function settings(app) {
         stepper('一昼夜时长', '动态昼夜开启时生效', DAY_LENGTHS, () => s.timeScale, v => { s.timeScale = v; app.applyConditions('daylen'); }, 'daylen'),
         ...(s.mode === 'plain' ? [] : [stepper('漫画特效', '速度线、拟声字、眼部特写与冲击帧；「轻」没有闪帧', [{ v: 'off', label: '关闭' }, { v: 'light', label: '轻' }, { v: 'std', label: '标准' }, { v: 'max', label: '爆裂' }], () => s.comic, v => { s.comic = v; app.persist(); }, 'comic'),
         stepper('波普空间', '短赛段出现一次，约占全程三分之一；全程赛出现 2–4 次，合计三分之一到一半。穿过入口后整个世界变成美漫并抽帧，界面和操控不抽帧', [{ v: 'off', label: '关闭' }, { v: 'random', label: '开启' }], () => s.popZone === 'off' ? 'off' : 'random', v => { s.popZone = v; app.persist(); }, 'popZone'),
-        stepper('隧道灯光秀', '长隧道里的天鹅湖夜空、紫光涂鸦、九曲落日和超光速；收音机开着时跟着鼓点闪', [{ v: 'on', label: '开启' }, { v: 'off', label: '关闭' }], () => s.tunnelShow === 'off' ? 'off' : 'on', v => { s.tunnelShow = v; app.persist(); }, 'tunnelShow'),
-        stepper('界面风格', '「波普」让仪表、地图和菜单一直用漫画画法；「默认」只在波普空间里切换', [{ v: 'default', label: '默认' }, { v: 'pop', label: '波普' }], () => s.uiStyle, v => { s.uiStyle = v; app.persist(); app.hud?.skin(); }, 'uiStyle')]),
+        stepper('隧道灯光秀', '长隧道里的天鹅湖夜空、紫光涂鸦、九曲落日和超光速；收音机开着时跟着鼓点闪', [{ v: 'on', label: '开启' }, { v: 'off', label: '关闭' }], () => s.tunnelShow === 'off' ? 'off' : 'on', v => { s.tunnelShow = v; app.persist(); }, 'tunnelShow')]),
+        stepper('界面风格', '「波普」让仪表、地图和菜单一直用漫画画法；「默认」只在波普空间里切换', [{ v: 'default', label: '默认' }, { v: 'pop', label: '波普' }], () => s.uiStyle, v => { s.uiStyle = v; app.persist(); app.hud?.skin(); }, 'uiStyle'),
         stepper('仪表抖动', '转速、换挡、颠簸和撞击会让仪表跟着抖', [{ v: 'off', label: '关闭' }, { v: 'light', label: '轻' }, { v: 'std', label: '标准' }], () => s.hudShake, v => { s.hudShake = v; app.persist(); }, 'hudShake'),
         stepper('小地图', null, [{ v: 'near', label: '近距' }, { v: 'far', label: '远距' }, { v: 'off', label: '关闭' }], () => s.minimap, v => { s.minimap = v; app.persist(); }, 'minimap'),
         h('div', { class: 'opt f', 'data-id': 'clear', _act: e => app.confirmClear(e) }, h('label', null, '清除成绩与幽灵车'), h('div', { class: 'val' }, h('span', { class: 'bad' }, '清除…')))];
@@ -410,7 +412,7 @@ export function help(app) {
     rise(h('div', { class: 'help' },
       h('div', null, h('h3', null, '键盘'), table([
         [K('W', '↑'), '油门'], [K('S', '↓'), '刹车 / 倒车'], [K('A', 'D', '←', '→'), '转向'], [K('空格'), '手刹（配合方向甩尾，之后给油漂移）'],
-        [K('F', '右 Shift'), '氮气加速（波普：开过氮气盒补半瓶；原味：随时间自动回复）'], [K('Q', 'E'), '降挡 / 升挡（手动挡）'], [K('R'), '复位车辆（比赛中罚时 10 秒）'], [K('C'), '切换视角'], [K('V'), '回头看'],
+        [K('F', '右 Shift'), '氮气加速（开过氮气盒补半瓶；经典模式随时间自动回复）'], [K('Q', 'E'), '降挡 / 升挡（手动挡）'], [K('R'), '复位车辆（比赛中罚时 10 秒）'], [K('C'), '切换视角'], [K('V'), '回头看'],
         [K('L'), '车灯'], [K('H'), '喇叭'], [K('M'), '小地图缩放 / 关闭'], [K('N'), '领航语音开关'], [K('T'), '收音机换台 / 关闭'], [K('[', ']'), '上一首 / 下一首'], [K('P'), '拍照模式'], [K('Esc'), '暂停 / 返回']])),
       h('div', null, h('h3', null, '手柄'), table([
         [P('RT'), '油门'], [P('LT'), '刹车 / 倒车'], [P('左摇杆'), '转向'], [P('A'), '手刹'], [P('X'), '氮气加速'],

@@ -53,4 +53,4 @@ export const MAP = MAPS[asked] || MAPS.pass;
 for (const m of Object.values(MAPS)) for (const s of m.stages) s.map = m.id;
 export const ALL_STAGES = Object.values(MAPS).flatMap(m => m.stages);
 /** address of this page on another map; extra: further parameters */
-export function mapUrl(id, extra = {}) { const u = new URL(location.href); u.searchParams.set('map', id); for (const k of ['go', 's', 'stage']) u.searchParams.delete(k); for (const [k, v] of Object.entries(extra)) u.searchParams.set(k, v); return u.href; }
+export function mapUrl(id, extra = {}) { const u = new URL(location.href); u.searchParams.set('map', id); for (const k of ['go', 's', 'stage', 'classic']) u.searchParams.delete(k); for (const [k, v] of Object.entries(extra)) u.searchParams.set(k, v); return u.href; }

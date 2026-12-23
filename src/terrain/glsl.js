@@ -2,8 +2,10 @@
 import * as THREE from 'three';
 import {BORE_W,BORE_WALL,BORE_TOP} from './common.js';
 
+/** the woods seen from above. r: how closed the stand is, g: single crowns. Filled by the trees (src/props/trees.js), read by the ground under them */
+export function woodMap(n,data){const t=new THREE.DataTexture(data,n,n,THREE.RGFormat);if(n>1){t.generateMipmaps=true;t.minFilter=THREE.LinearMipmapLinearFilter;t.magFilter=THREE.LinearFilter;t.anisotropy=8}t.unpackAlignment=1;t.needsUpdate=true;return t}
 export const TU={ // live uniforms owned by the terrain module
-  uSunMask:{value:null},uSunMaskK:{value:0},uViewPos:{value:new THREE.Vector3()},uCarFwd:{value:new THREE.Vector3(0,0,1)},uLights:{value:0},
+  uSunMask:{value:null},uSunMaskK:{value:0},uViewPos:{value:new THREE.Vector3()},uCarFwd:{value:new THREE.Vector3(0,0,1)},uLights:{value:0},uWoodS:{value:new THREE.Vector2(150,260)},uWood:{value:woodMap(1,new Uint8Array(4))},
   uMouth:{value:[new THREE.Vector4(1e6,0,1e6,0),new THREE.Vector4(1e6,0,1e6,0)]},uMouthT:{value:[new THREE.Vector2(),new THREE.Vector2()]}};
 
 /** mountain shadow: gSunVis scales every directional light */

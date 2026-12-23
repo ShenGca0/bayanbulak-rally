@@ -190,7 +190,7 @@ export function makePopZone(ctx, shared, ink) {
     patch(p, r, x, z) { if (r > 0) { prep(); if (state !== 'off') r = 0; else { u.uPat.value.set(p.x, p.y, p.z, r); u.uPatD.value.set(x, z).normalize(); glK = 0; } } if (!(r > 0)) u.uPat.value.w = 0; },
     /** compile ahead, during the countdown */
     warm() { prep(); stunts.warm(); warm = 2; if (!api.done) api.due = true; },
-    due: false, done: false, extra: null,
+    due: false, done: false, extra: null, get material() { prep(); return mat; },
     /** dress rehearsal: one complete comic frame with a ramp, a board and a word is drawn and painted over at once, so that nothing has to be compiled when the car goes through the hole */
     rehearse(draw) {
       api.due = false; if (state !== 'off') return; api.done = true; const z = zones, p = portS, s = ctx.car.s, d = way(), dust = [];

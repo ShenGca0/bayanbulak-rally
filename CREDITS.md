@@ -37,15 +37,14 @@ The author of the pace-note recording asks that it not be used with generative A
 
 The comic panels (`src/assets/tex/comic_*.webp`) were made for this game with an image generator and are released under the [MIT licence](LICENSE), like the code. Everything else you see (cars, drivers, road furniture, trees, graffiti) is modelled or drawn by the code in this repository.
 
-## Trailer, screenshots and music
+## Screenshots and music
 
 | What | Source | Licence |
 | --- | --- | --- |
 | Pictures in `docs/media/` | captured in the game | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
-| Trailer (attached to the releases) | captured in the game; its sound uses the recordings listed above | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
-| Music of the trailer and of the menu | written for this project as code (`tools/trailer/sound.js`, `src/audio/`) | [MIT](LICENSE) |
+| Music of the menu | written for this project as code (`src/audio/`) | [MIT](LICENSE) |
 
-Pictures and trailer show the map and scans credited above.
+The pictures show the map and scans credited above.
 
 ## Radio
 

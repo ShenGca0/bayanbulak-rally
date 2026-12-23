@@ -179,7 +179,7 @@ const VERT_MAIN = /* glsl */`
     if(max(max(f00.x,f10.x),max(f01.x,f11.x))-min(min(f00.x,f10.x),min(f01.x,f11.x))>1.25*uRes) cover=0.;
     Gnd g=groundAt(wp,h,tN.y,gap);
     // ragged thinning edge: the first plants stand 0.3 - 0.8 m outside the shoulder
-    float e0=.3+.5*pvn(wp*.55+3.);
+    float e0=.3+.5*pvn(wp*.55+3.)+(uRes>2.?1.4:0.);
     float edgeK=smoothstep(e0-.02,e0+1.5,gap+(r3-.5)*.7);
     cover*=step(e0,gap)*mix(.32,1.,edgeK);
     // a closed carpet where the ground is grassy, clumps on dry soil, a few tufts among rock and scree
@@ -333,8 +333,9 @@ function grassMaterial(u, kind) {
 export class Grass {
   constructor(ctx, road, sat, ground, Q) {
     this.ctx = ctx;
-    const [r0, r1] = Q.grassR;
+    const [r0, r1, r2] = Q.grassR;
     this.field = new Field(ctx.world, road, ground, r1, 1);
+    this.far = new Field(ctx.world, road, ground, r2, 4); // the belt beyond: a clump comes in where it is less than a pixel tall, so nobody sees it arrive
     this.shared = { uSat: { value: sat.texture() }, uNoise: { value: noiseTexture() }, uCards: { value: turfAtlas() } };
     const uFlowers = { value: turfAtlas(true) };
     this.group = new THREE.Group();
@@ -353,6 +354,8 @@ export class Grass {
       // flowers: whole drifts of them, seen from the car as sheets of colour
       this._ring({ kind: 'cards', S: 8, per: P(17), r: r0 * 1.12, range: V(-30, -20, r0 * 0.78, r0 * 1.12), seed: 53, cards: 3, top: 0.34, width: 0.36, spread: 0.12, vari: [0, 0.5, 0], h: [0.15, 0.34], flowers: 2, feather: 0, hMul: 1, tex: uFlowers }),
       this._ring({ kind: 'cards', S: 16, per: P(16), r: r1, range: V(r0 * 0.7, r0 * 1.06, r1 * 0.72, r1), seed: 59, cards: 3, top: 0.9, width: 1.05, spread: 0.42, vari: [0, 0.6, 0], h: [0.20, 0.38], flowers: 2, feather: 0, hMul: 1, tex: uFlowers }),
+      this._ring({ kind: 'cards', field: this.far, S: 32, per: P(10), r: r2, range: V(r1 * 0.62, r1 * 0.94, r2 * 0.55, r2), seed: 67, cards: 2, top: 0, width: 3.1, spread: 0.9, vari: [0.3, 0.8, 0], h: [0.17, 0.40], flowers: 0, feather: 0, hMul: 1 }),
+      this._ring({ kind: 'cards', field: this.far, S: 32, per: P(9), r: r2, range: V(r1 * 0.66, r1 * 0.96, r2 * 0.55, r2), seed: 71, cards: 2, top: 1.5, width: 2.8, spread: 0.9, vari: [0, 0.6, 0], h: [0.22, 0.42], flowers: 2, feather: 0, hMul: 1, tex: uFlowers }),
       // real blades right in front of the lens
       this._ring({ kind: 'blades', S: 4, per: P(13), r: r0 * 0.46, range: V(-30, -20, r0 * 0.26, r0 * 0.46), seed: 29, seg: 2, blades: 10, width: 0.0082, spread: 0.19, h: [0.09, 0.36], flowers: 0, feather: 0, hMul: 1 }),
       // accents: taller tufts, feather grass, flowers
@@ -364,7 +367,7 @@ export class Grass {
     this.stats = { chunks: this.rings.map(() => 0), clumps: 0, tris: 0, verts: 0, draws: 0 };
   }
   _ring(o) {
-    const n = this.group.children.length;
+    const n = this.group.children.length, F = o.field || this.field;
     const geo = chunkGeometry(o.S, o.per, o);
     const reach = Math.ceil(o.r / o.S) + 1, max = (reach * 2 + 1) ** 2;
     const inst = new THREE.InstancedBufferAttribute(new Float32Array(max * 4), 4);
@@ -372,7 +375,7 @@ export class Grass {
     geo.setAttribute('iChunk', inst);
     geo.instanceCount = 0;
     const u = {
-      uField: { value: this.field.tex }, uFieldN: { value: this.field.N }, uRes: { value: this.field.res }, uChunk: { value: o.S },
+      uField: { value: F.tex }, uFieldN: { value: F.N }, uRes: { value: F.res }, uChunk: { value: o.S },
       uRange: { value: o.range }, uVar: { value: new THREE.Vector3(...(o.vari || [1, 1, 0])) }, uDensity: { value: 1 }, uHMul: { value: o.hMul }, uHeight: { value: new THREE.Vector2(...o.h) },
       uTrail: { value: this.trail }, ...this.shared, ...(o.tex ? { uCards: o.tex } : {}),
     };
@@ -389,7 +392,7 @@ export class Grass {
   update(dt) {
     const { camera, car } = this.ctx;
     const cp = camera.position;
-    this.field.update(cp.x, cp.z, 1.3);
+    this.field.update(cp.x, cp.z, 1.3); this.far.update(cp.x, cp.z, 0.6);
     // car wake
     if (car && car.spec) {
       const W = this.ctx.world;

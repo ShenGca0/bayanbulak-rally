@@ -30,7 +30,7 @@ export async function create(ctx) {
   ctx.bus.on('race', (e) => { if (/countdown|go|free|menu/.test(e?.type || e?.phase || e?.state || '')) event.restore(); });
   // pre-fill around the start position so the first frames are complete
   const s0 = ctx.world.sample(+(ctx.params.get('s') ?? ctx.game.stage.from));
-  grass.field.fill(s0.x, s0.z);
+  grass.field.fill(s0.x, s0.z); grass.far.fill(s0.x, s0.z);
   return {
     group, road, event, animals, get herds() { return animals.herds; },
     update(dt) {

@@ -8,6 +8,7 @@ import { patch, rep } from './shaders.js';
 import { cellRng, WORLD_HALF } from './util.js';
 import { Stream } from './stream.js';
 import { Culler } from './cull.js';
+import { TU, woodMap } from '../terrain/glsl.js';
 
 export const TREELINE = 370; // world y (2870 m)
 const crownR = (h, wide = 1) => wide * 0.125 * Math.pow(clamp((1 - h) / 0.93, 0, 1), 0.72) * smoothstep(0.03, 0.13, h) + 0.006;
@@ -140,16 +141,32 @@ export class Trees {
         if (R() > d * 0.8 * Q.trees * keep) continue;
         const gap = road.clearance(px, pz, y, 26);
         if (gap < 4.5) continue;
-        const H = lerp(6, 19, Math.pow(R(), 0.8)) * (0.55 + 0.45 * alt) * (gap < 10 ? 0.7 : 1);
+        const H = lerp(6, 19, Math.pow(R(), 0.8)) * (0.55 + 0.45 * alt) * (gap < 10 ? 0.7 : 1) * lerp(0.5, 1, smoothstep(0.02, 0.45, d)); // young trees where a stand thins out
         list.push({ x: px, z: pz, y: (gap < 24 ? ground.y(px, pz) : y + (crag ? crag.bank(px, pz, y, sl, 1) + crag.crag(px, pz, 1.25) : 0)) - 0.12 - sl * 0.12, H, yaw: R() * 6.2832, v: R() < 0.55 ? 0 : 1, tint: 0.78 + R() * 0.4, w: 1.0 + R() * 0.38, gap });
       }
     }
     this.count = list.length;
     for (const t of list) if (t.gap < 22) W.colliders.circle(t.x, t.z, 0.012 * t.H + 0.07, t.y - 1, t.y + t.H, { type: 'tree' });
     if (!list.length) return;
+    this._floor(list, ctx.quality === 'low' ? 1024 : ctx.quality === 'medium' ? 2048 : 4096);
     this.cull = new Culler(ctx);
     this._coarse(list, near, Q);
     this._near(list, near);
+  }
+  /** paints the woods from above for the terrain material: crowns one by one, and how closed the stand is around them */
+  _floor(list, N) {
+    const data = new Uint8Array(N * N * 2), k = N / 10240, add = (i, v) => { data[i] = Math.min(255, data[i] + v); };
+    const M = N >> 2, wide = new Float32Array(M * M), kw = M / 10240;
+    for (const t of list) {
+      const x = (t.x + 5120) * k - 0.5, z = (t.z + 5120) * k - 0.5, r = Math.max(0.75, t.H * 0.15 * k), a = Math.min(1, (t.H * 0.15 * k / r) ** 2) * 255; // crown at true size, never finer than the map
+      for (let j = Math.floor(z - r - 0.5); j <= z + r + 0.5; j++) for (let i = Math.floor(x - r - 0.5); i <= x + r + 0.5; i++) { if (i < 0 || j < 0 || i >= N || j >= N) continue; const q = clamp(r + 0.5 - Math.hypot(i - x, j - z), 0, 1); if (q > 0) add((j * N + i) * 2 + 1, a * q); }
+      const X = (t.x + 5120) * kw - 0.5, Z = (t.z + 5120) * kw - 0.5, i0 = Math.floor(X), j0 = Math.floor(Z), u = X - i0, v = Z - j0, w = 0.35 + t.H / 24;
+      for (const [i, j, q] of [[i0, j0, (1 - u) * (1 - v)], [i0 + 1, j0, u * (1 - v)], [i0, j0 + 1, (1 - u) * v], [i0 + 1, j0 + 1, u * v]]) if (i >= 0 && j >= 0 && i < M && j < M) wide[j * M + i] += q * w;
+    }
+    const blur = (s) => { const o = new Float32Array(M * M); for (let j = 1; j < M - 1; j++) for (let i = 1; i < M - 1; i++) { const p = j * M + i; o[p] = (s[p] * 4 + (s[p - 1] + s[p + 1] + s[p - M] + s[p + M]) * 2 + s[p - M - 1] + s[p - M + 1] + s[p + M - 1] + s[p + M + 1]) / 16; } return o; };
+    const den = blur(blur(wide)), full = 255 * 100 * kw * kw / 0.55; // a tree on every 180 m2 closes the stand
+    for (let j = 0; j < N; j++) { const Z = clamp((j + 0.5) / 4 - 0.5, 0, M - 1.001), j0 = Z | 0, v = Z - j0; for (let i = 0; i < N; i++) { const X = clamp((i + 0.5) / 4 - 0.5, 0, M - 1.001), i0 = X | 0, p = j0 * M + i0, a = den[p], b = den[p + 1], c = den[p + M], e = den[p + M + 1]; if (a + b + c + e === 0) continue; const u = X - i0; data[(j * N + i) * 2] = Math.min(255, full * ((a * (1 - u) + b * u) * (1 - v) + (c * (1 - u) + e * u) * v)); } }
+    TU.uWood.value = woodMap(N, data);
   }
   _coarse(list, near, Q) {
     const D = Q.dist, r1 = 430 * D, r2 = 1150 * D, r3 = 2600 * D, u = this.u = { uNear: { value: new THREE.Vector2(near * 0.82, near) }, uCamW: { value: new THREE.Vector3() } };
@@ -157,18 +174,19 @@ export class Trees {
     // lo/hi: distances over which this level fades in and out, dithered against its neighbours
     const mk = (key, lo, hi) => {
       const m = weatherize(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, metalness: 0, side: THREE.DoubleSide, envMapIntensity: 0.5 }), { snow: 0.86, wet: 0.5, snowUp: 0.46, mask: 'mix(.12,1.,smoothstep(.25,.7,wxN(vWxW.xz*1.7+vWxW.y*1.3)*.6+wxN(vWxW.zx*5.+vWxW.y*4.)*.4))' }), R = { uLo: { value: new THREE.Vector2(...lo) }, uHi: { value: new THREE.Vector2(...hi) } };
-      const vs = (sh) => { Object.assign(sh.uniforms, R, { uCamW: u.uCamW, uWind: U.uWind, uTime: U.uTime });
+      const vs = (sh, tone = '') => { Object.assign(sh.uniforms, R, { uCamW: u.uCamW, uWind: U.uWind, uTime: U.uTime });
         sh.vertexShader = rep(sh.vertexShader, '#include <common>', '#include <common>\nuniform vec2 uLo,uHi,uWind;uniform vec3 uCamW;uniform float uTime;');
         sh.vertexShader = rep(sh.vertexShader, '#include <begin_vertex>', `#include <begin_vertex>
           {vec3 o=instanceMatrix[3].xyz;float dl=length(uCamW-o);float gi=clamp((dl-uLo.x)/(uLo.y-uLo.x)*2.,0.,1.),go=clamp((dl-uHi.x)/(uHi.y-uHi.x)*2.-1.,0.,1.);gi*=gi*(3.-2.*gi);go=1.-go*go*(3.-2.*go);transformed.xz*=min(gi,go);if(min(gi,go)<=.02)transformed=vec3(0.,-1e4,0.); // the new model grows inside the old one, then the old one draws in: no holes, no screen pattern
-          
+          // with distance the needles take on the olive of the slope, and the skirt of the tree sinks into the litter it stands in
+          ${tone}
           transformed.xz+=uWind*(position.y*position.y*.0011*(1.+.6*sin(uTime*1.3+dot(o.xz,vec2(.13,.19)))));}`); };
-      patch(m, 'spruceCoarse' + key, (sh) => { vs(sh);
+      patch(m, 'spruceCoarse' + key, (sh) => { vs(sh, 'float fk=smoothstep(180.,900.,dl),ft=1.-smoothstep(0.,.30,position.y);vColor.rgb*=mix(vec3(1.),vec3(1.62,1.24,.80),fk);vColor.rgb=mix(vColor.rgb,vec3(.046,.050,.024),ft*(.35+.45*fk));');
         sh.fragmentShader = rep(sh.fragmentShader, '#include <color_fragment>', '#include <color_fragment>\nif(!gl_FrontFacing)diffuseColor.rgb*=.48;');
         sh.fragmentShader = rep(sh.fragmentShader, '#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal=normalize(vNormal);');
         // suppress dielectric white Fresnel sheen on dark pine needles so shaded spruce stays deep green instead of turning grey-white
         sh.fragmentShader = rep(sh.fragmentShader, '#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.indirectSpecular*=.08;reflectedLight.directSpecular*=.22;'); });
-      const d = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide }); patch(d, 'spruceCoarseD' + key, vs);
+      const d = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide }); patch(d, 'spruceCoarseD' + key, (sh) => vs(sh));
       return [m, d];
     };
     const geo = (l) => [coarseGeometry(31 + l, 1, COARSE[l]), coarseGeometry(57 + l, 0.8, COARSE[l])], item = (t, r) => ({ x: t.x, y: t.y, z: t.z, yaw: t.yaw, s: t.H, w: t.w * t.H, k: t.v, tint: t.tint, r });

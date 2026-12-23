@@ -145,8 +145,8 @@ export function groundMatrix(out, x, y, z, yaw, sx, sy, sz, normal = null, tilt 
 }
 
 export const QUALITY = {
-  low: { grass: 0.45, grassR: [22, 48], scatter: 0.55, dist: 0.6, people: 0.55, animals: 0.6, trees: 0.6, shadows: false },
-  medium: { grass: 0.75, grassR: [28, 66], scatter: 0.8, dist: 0.8, people: 0.8, animals: 0.8, trees: 0.8, shadows: true },
-  high: { grass: 1.2, grassR: [40, 118], scatter: 1.0, dist: 1.0, people: 1.0, animals: 1.0, trees: 1.0, shadows: true },
-  ultra: { grass: 1.6, grassR: [48, 140], scatter: 1.2, dist: 1.3, people: 1.0, animals: 1.0, trees: 1.0, shadows: true },
+  low: { grass: 0.45, grassR: [22, 48, 130], scatter: 0.55, dist: 0.6, people: 0.55, animals: 0.6, trees: 0.6, shadows: false },
+  medium: { grass: 0.75, grassR: [28, 66, 210], scatter: 0.8, dist: 0.8, people: 0.8, animals: 0.8, trees: 0.8, shadows: true },
+  high: { grass: 1.2, grassR: [40, 118, 320], scatter: 1.0, dist: 1.0, people: 1.0, animals: 1.0, trees: 1.0, shadows: true },
+  ultra: { grass: 1.6, grassR: [48, 140, 360], scatter: 1.2, dist: 1.3, people: 1.0, animals: 1.0, trees: 1.0, shadows: true },
 };
