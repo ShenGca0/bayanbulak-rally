@@ -1,8 +1,6 @@
-# 巴音布鲁克 · 天山拉力 / Bayanbulak Rally
+# 巴音布鲁克 · 天山拉力
 
-[English below](#english)
-
-免费开源的网页拉力赛车游戏。整个游戏是一个 HTML 文件，跑的是真实的 G217 独库公路铁力买提达坂段：19.9 公里，13 个回头弯，一条 1.9 公里的隧道，地形和路线都来自真实地图。
+免费开源的拉力赛车游戏。整个游戏是一个 HTML 文件，跑的是真实的 G217 独库公路铁力买提达坂段：19.9 公里，13 个回头弯，一条 1.9 公里的隧道，地形和路线都来自真实地图。
 
 第二张地图是“巴音布鲁克河谷”：同一条公路北坡下段的 8 公里快速弯，没有回头弯，适合一到三分钟一局的冲刺赛。
 
@@ -42,7 +40,7 @@
 | 收音机换台、上一首、下一首 | T、[、] |
 | 拍照、暂停 | P、Esc |
 
-也支持手柄。需要电脑、独立显卡和最新的 Chrome 或 Edge，没有触屏操作。首次打开约下载 20 MB。换地图时页面会自动重新载入一次。
+也支持手柄。需要电脑、独立显卡和最新的 Chrome 或 Edge，没有触屏操作。换地图时页面会自动重新载入一次。
 
 ## 自己构建
 
@@ -83,19 +81,3 @@ node tools/build.mjs --min --out=dist/index.html --songs=music/
 代码是 [MIT](LICENSE)。地图、录音和扫描材质保留各自的许可，见 [CREDITS.md](CREDITS.md)。
 
 这是免费的爱好者项目，与任何车厂或赛事方无关。车名与车标归各自所有者。
-
----
-
-## English
-
-A free, open source rally game in a single HTML file. The stage is the real G217 (Duku Highway) over the Tielimaiti pass in the Tian Shan: 19.9 km, 13 hairpins and a 1.9 km tunnel, built from real map and terrain data. A second map, the Bayanbulak valley, uses 8 km of fast bends further down the same road for short sprint races (7.8 and 3.6 km).
-
-Day, night and weather keep changing and take the grip with them. There are four rally cars, a full cockpit view, recorded English pace notes, a tunnel light show, a comic-book "Pop Space" that turns up at random, and a car radio that plays internet stations or your own files. The third item of the main menu switches between **Pop** (the default: comic effects, Pop Space, nitro boxes on the road) and **Original** (realistic only, no boxes, nitro refills with time). The menus are in Chinese.
-
-**Controls:** WASD or arrows to drive, Space for the handbrake, F for nitro, Q and E to shift, C camera, L lights, R back to the road, T radio station, P photo mode, Esc pause. Gamepads work too. You need a computer with a dedicated graphics card and a recent Chrome or Edge.
-
-**Build** (Node 22 or newer): `npm ci`, then `npm run build`. The result is `site/index.html`; open it directly, no server needed.
-
-**Play:** [download the single HTML file](../../releases/latest/download/bayanbulak-rally.html) and open it in Chrome or Edge.
-
-The code is [MIT](LICENSE). Map data, recordings and scans keep their own licences, see [CREDITS.md](CREDITS.md). This is a fan project and is not affiliated with any car maker or championship.
