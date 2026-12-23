@@ -1,0 +1,23 @@
+# A pushed tag v* builds the game and attaches it to a release as one file. Nothing else is attached.
+name: Release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --omit=dev
+      - run: npm run build
+      - run: cp site/index.html bayanbulak-rally.html
+      - run: gh release create "$TAG" bayanbulak-rally.html --title "巴音布鲁克 · 天山拉力 $TAG" --notes-file .github/release.md
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
