@@ -1,0 +1,31 @@
+node_modules/
+# test output, films, downloads
+work/
+ref/
+docs/handoff/
+# the local edition: carries songs that may not be passed on
+dist/
+src/assets/songs.local.json
+*.mp3
+*.flac
+*.m4a
+# built by the workflow
+site/
+# raw map tiles, fetched again by tools/fetch_geo.mjs
+data/tiles/
+data/*.png
+data/sprint/*.png
+data/osmapi.xml
+data/ru.json
+.claude/
+Thumbs.db
+.DS_Store
+# working notes
+docs/HANDOFF.md
+docs/STATUS.md
+docs/IMAGE_PROMPTS.md
+docs/CONTRACT.md
+# attached to a release instead, so that it does not grow the history
+docs/media/*.mp4
+# scripts and output of the film
+tools/trailer/

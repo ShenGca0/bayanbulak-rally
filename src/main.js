@@ -1,0 +1,31 @@
+import {dress,createWave} from './cars/popwave.js';
+import * as THREE from 'three';import {World,STAGES} from './core/world.js';import {MAP} from './core/maps.js';import {env,U,syncUniforms} from './core/env.js';import {bus} from './core/bus.js';import {Assets} from './core/assets.js';import {CARS} from './cars/specs.js';
+import * as sky from 'mod:sky';import * as terrain from 'mod:terrain';import * as vehicle from 'mod:vehicle';import * as cars from 'mod:cars';import * as props from 'mod:props';import * as fx from 'mod:fx';import * as ui from 'mod:ui';import * as audio from 'mod:audio';
+const q=new URLSearchParams(location.search),load=(p,t)=>{(window.__boot=window.__boot||[]).push([t,Math.round(performance.now())]);const e=document.getElementById('load-bar');if(e)e.style.width=p*100+'%';const l=document.getElementById('load-text');if(l)l.textContent=t;return new Promise(r=>setTimeout(r,16))};
+async function boot(){
+  const canvas=document.getElementById('gl');const renderer=new THREE.WebGLRenderer({canvas,antialias:false,powerPreference:'high-performance',stencil:false});renderer.shadowMap.enabled=true;renderer.setPixelRatio(1);
+  const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(60,innerWidth/innerHeight,.12,14000);camera.position.set(0,1500,0);
+  const ctx=window.__ctx={THREE,renderer,canvas,scene,camera,env,U,bus,CARS,STAGES,quality:q.get('q')||'high',params:q,mods:{},game:{mode:'menu',stage:STAGES[0],time:0},frame:0,time:0,dt:0};
+  await load(.05,'解压天山真实高程…');ctx.world=await World.create();ctx.assets=new Assets(renderer);
+  const M=ctx.mods;const step=async(p,t,k,m)=>{await load(p,t);M[k]=await m.create(ctx)};
+  await step(.2,'点亮天空与气象…','sky',sky);await step(.3,MAP.load,'terrain',terrain);await step(.5,'打造拉力赛车…','cars',cars);
+  await step(.6,'调校底盘与引擎…','vehicle',vehicle);ctx.car=M.vehicle.car;await step(.7,'种下雪岭云杉…','props',props);await step(.8,'准备扬尘与雨雪…','fx',fx);await step(.86,'调音…','audio',audio);await step(.9,'布置起点…','ui',ui);
+  ctx.popWave=createWave(ctx);ctx.setCar=id=>{if(ctx.visual){scene.remove(ctx.visual.root);ctx.visual.dispose?.()}ctx.visual=M.cars.build(id,ctx);dress(ctx.visual);scene.add(ctx.visual.root);M.vehicle.setSpec(CARS[id]);bus.emit('car',{id,visual:ctx.visual,spec:CARS[id]})};
+  ctx.setCar(q.get('car')||'polo');M.vehicle.reset(+(q.get('s')??ctx.game.stage.from));await load(.95,'编译着色器…');await ctx.assets.ready();
+  const resize=()=>{const s=Math.min(devicePixelRatio,1.5)*(ctx.renderScale||1),w=innerWidth,h=innerHeight;renderer.setPixelRatio(s);renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();M.sky.setSize(w,h,s);bus.emit('resize',{w,h,s})};addEventListener('resize',resize);ctx.resize=resize;resize();
+  let free=null,paused=false;
+  const tick=dt=>{ctx.dt=dt;ctx.time+=dt;ctx.frame++;const live=ctx.game.mode!=='pause'&&ctx.game.mode!=='photo';const sdt=live?dt:0;
+    M.vehicle.update(sdt);const Z=M.fx.comic?.zone;if(ctx.visual){if(Z)Z.poseCar(ctx.visual,sdt,ctx.car);else ctx.visual.update(sdt,ctx.car,ctx)}if(free){camera.position.copy(free.p);camera.lookAt(free.l);if(free.fov&&camera.fov!==free.fov){camera.fov=free.fov;camera.updateProjectionMatrix()}}else if(ctx.game.mode!=='photo')M.vehicle.updateCamera(dt);camera.updateMatrixWorld();
+    const T=ctx.world.track.tunnel,cs=ctx.world.nearest(camera.position.x,camera.position.z,ctx._n||(ctx._n={}));const inT=cs&&cs.dist<8&&camera.position.y<cs.y+8?Math.min(1,Math.max(0,Math.min(cs.s-T[0],T[1]-cs.s)/40)):0;env.inTunnel=inT;
+    U.uCarPos.value.copy(ctx.car.pos);M.sky.update(sdt);syncUniforms(sdt);Z?.clock();M.terrain.update(sdt);M.props.update(sdt);M.fx.update(sdt);M.audio.update(dt);M.ui.update(dt);const pdt=Z?Z.beat(dt):dt;if(!Z?.hold){if(Z?.due)Z.rehearse(()=>{M.fx.comic.pre(1/60);M.sky.render(1/60);M.fx.comic.post(1/60)});ctx.visual?.prerender?.(ctx);M.fx.comic?.pre(pdt);ctx.popWave.update(pdt);M.sky.render(pdt);M.fx.comic?.post(pdt)}Z?.unclock()};
+  // deterministic debug / test API (used by tools/shot.mjs and by judges)
+  window.__game={ctx,setTime:h=>{env.hour=h},setWeather:(w,instant=true)=>M.sky.setWeather(w,instant),teleport:s=>M.vehicle.reset(s),setCar:ctx.setCar,cam:(p,l,fov)=>{free=p?{p:new THREE.Vector3(...p),l:new THREE.Vector3(...l),fov}:null},
+    carCam:(dx,dy,dz,ly=.6,fov=45)=>{const c=ctx.car,p=new THREE.Vector3(dx,dy,dz).applyQuaternion(c.quat).add(c.pos),l=new THREE.Vector3(0,ly-.4,0).add(c.pos);free={p,l,fov}},
+    roadCam:(s,h=6,back=18,side=0,ahead=30)=>{const a=ctx.world.sample(s-back),b=ctx.world.sample(s+ahead);free={p:new THREE.Vector3(a.x+a.nx*side,a.y+h,a.z+a.nz*side),l:new THREE.Vector3(b.x,b.y+1,b.z)}},
+    pause:v=>paused=v,step:(n=1,dt=1/60)=>{for(let i=0;i<n;i++)tick(dt)},info:()=>({calls:renderer.info.render.calls,tris:renderer.info.render.triangles,geo:renderer.info.memory.geometries,tex:renderer.info.memory.textures,fps:ctx.fps})};
+  // warm-up: the main scene is compiled in parallel by the driver instead of one program after another on first use
+  {const real=renderer.render;renderer.render=function(sc,cam){return sc===ctx.scene?void renderer.compile(sc,cam):real.call(renderer,sc,cam)};try{tick(1/1000)}finally{renderer.render=real}
+   const all=renderer.info.programs.slice(),t0=performance.now();for(;;){const n=all.filter(p=>p.isReady()).length;if(n===all.length||performance.now()-t0>40000)break;const f=document.getElementById('load-bar');if(f)f.style.width=(95+4*n/all.length)+'%';await new Promise(r=>setTimeout(r,40))}(window.__boot||[]).push(['ready',Math.round(performance.now()),all.length])}
+  if(M.fx.comic?.zone)M.fx.comic.zone.due=true;tick(1/60);tick(1/60);await load(1,'出发！');document.getElementById('load')?.classList.add('done');window.__ready=true;bus.emit('ready');
+  let last=performance.now(),acc=0,fr=0;const loop=now=>{requestAnimationFrame(loop);const dt=Math.min(.05,(now-last)/1000);acc+=now-last;last=now;if(++fr>=30){ctx.fps=Math.round(fr*1000/acc);acc=0;fr=0}if(!paused)tick(dt)};requestAnimationFrame(loop)}
+boot().catch(e=>{console.error('BOOT',e.stack||e);const l=document.getElementById('load-text');if(l)l.textContent=/webgl/i.test(e.message)?'这个浏览器打不开 WebGL 2。请换最新的 Chrome 或 Edge，并在设置里打开图形加速。':'加载失败：'+e.message});

@@ -1,0 +1,21 @@
+{
+  "name": "bayanbulak-rally",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A free rally game in one HTML file, on the real G217 mountain road near Bayanbulak",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "build": "node tools/build.mjs --min --out=site/index.html",
+    "credits": "node tools/credits.mjs",
+    "watch": "node tools/watch.mjs"
+  },
+  "dependencies": {
+    "esbuild": "^0.28.2",
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "puppeteer-core": "^26.3.0",
+    "sharp": "^0.35.6"
+  }
+}
